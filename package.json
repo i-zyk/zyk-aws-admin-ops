@@ -1,0 +1,35 @@
+{
+	"name": "zyk-aws-admin-ops",
+	"version": "0.2.0",
+	"private": true,
+	"type": "module",
+	"packageManager": "pnpm@12.18.0",
+	"engines": {
+		"node": ">=22.18.0"
+	},
+	"scripts": {
+		"build": "tsc",
+		"check": "tsc --noEmit",
+		"ops": "node src/cli.ts",
+		"start": "node dist/cli.js",
+		"test": "node --test test/*.test.ts",
+		"chat": "node src/serve.ts",
+		"start:chat": "node dist/serve.js"
+	},
+	"dependencies": {
+		"@ai-sdk/typesafe-ai": "3.0.58",
+		"@aws-sdk/client-cloudwatch": "3.1194.0",
+		"@aws-sdk/client-rds": "3.1194.0",
+		"@aws-sdk/client-s3": "3.1194.0",
+		"@hono/node-server": "2.1.1",
+		"@mastra/core": "1.91.0",
+		"@modelcontextprotocol/sdk": "1.32.3",
+		"hono": "4.13.7",
+		"zod": "4.6.7"
+	},
+	"devDependencies": {
+		"@hono/cli": "1.0.0-rc.9",
+		"@types/node": "26.6.12",
+		"typescript": "6.0.3"
+	}
+}
