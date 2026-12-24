@@ -20,7 +20,11 @@ export type Route = z.infer<typeof routeSchema>;
 export const recordIdSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 
 export const requestSchema = z.discriminatedUnion("mode", [
-	z.object({ mode: z.literal("ask"), message: z.string().trim().min(1).max(1200) }),
+	z.object({
+		mode: z.literal("ask"),
+		message: z.string().trim().min(1).max(1200),
+		simulate: z.literal(true).optional(),
+	}),
 	z.object({ mode: z.literal("collect"), route: routeSchema, recordId: recordIdSchema.optional() }),
 	z.object({
 		mode: z.literal("demo"),
@@ -29,6 +33,10 @@ export const requestSchema = z.discriminatedUnion("mode", [
 	}),
 ]);
 export type Request = z.infer<typeof requestSchema>;
+
+export function usesSimulatedObservations(request: Request) {
+	return request.mode === "demo" || (request.mode === "ask" && request.simulate === true);
+}
 
 export const decisionSchema = z.object({
 	source: z.enum(["jev", "manual", "fixture"]),

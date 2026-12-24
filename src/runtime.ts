@@ -8,16 +8,13 @@ import {
 	observeRecord,
 	observeSentry,
 } from "./connectors.ts";
-import type { Request, Target } from "./contracts.ts";
+import { type Request, type Target, usesSimulatedObservations } from "./contracts.ts";
 import { createJevClassifier } from "./intent.ts";
 import { observeAlarms, observeHealth } from "./observations.ts";
 import { createOpsRuntime, type Operations } from "./workflow.ts";
 
-function demoOperations(): Operations {
+function simulatedOperations(): Omit<Operations, "classify"> {
 	return {
-		classify: async () => {
-			throw new Error("Demo uses a fixture decision.");
-		},
 		health: async () => [
 			observation("web-login", "http", "ok", "登录页返回 HTTP 200 和 HTML。"),
 			observation("api-health", "http", "ok", "tRPC 存活检查通过。"),
@@ -52,16 +49,28 @@ function demoOperations(): Operations {
 }
 
 function makeRuntime(target: Target, request: Request, env: NodeJS.ProcessEnv) {
-	if (request.mode === "demo") return createOpsRuntime("production", demoOperations());
+	if (request.mode === "demo") {
+		return createOpsRuntime("production", {
+			...simulatedOperations(),
+			classify: async () => {
+				throw new Error("A fixed demo has no text to classify.");
+			},
+		});
+	}
 	const config = loadConfig(target, env);
 	if (request.mode === "ask" && !config.jevKey) {
 		throw new Error("请在 .env 中配置 TYPESAFE_AI_API_KEY，或选择固定检查。");
 	}
 
+	const classify = createJevClassifier(config);
+	if (usesSimulatedObservations(request)) {
+		return createOpsRuntime(config.target, { ...simulatedOperations(), classify });
+	}
+
 	return createOpsRuntime(
 		config.target,
 		{
-			classify: createJevClassifier(config),
+			classify,
 			health: () => observeHealth(config),
 			alarms: () => observeAlarms(config),
 			diagnostics: async (area) => {

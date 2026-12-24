@@ -11,9 +11,13 @@ pnpm install
 pnpm chat
 ```
 
-打开 `http://127.0.0.1:4317`。默认进入演示环境，快捷项使用固定模拟数据。切换到本地或生产环境，可在输入框下手动选择固定检查。要使用自然语言分流，将 [配置模板](.env.example) 复制为 `.env`，填写 `TYPESAFE_AI_API_KEY` 后重启。从浏览器到 Hono 的请求留在本机。Jev 接收本轮问题，生成模型启用后也接收本轮问题和结构化观测。请勿粘贴密钥、连接串或带个人信息的日志。
+打开 `http://127.0.0.1:4317`。默认进入演示环境。输入框发送的原文交给 Jev 判断意图，然后由 Mastra 选择对应查询。演示环境使用模拟观测，其他环境查询对应的数据源。快捷按钮直接运行选定检查，未配置 Jev 时仍可使用。自然语言查询需要在 `.env` 填写 `TYPESAFE_AI_API_KEY` 后重启，变量示例见 [配置模板](.env.example)。从浏览器到 Hono 的请求留在本机。Jev 接收本轮问题，生成模型启用后也接收本轮问题和结构化观测。请勿粘贴密钥、连接串或带个人信息的日志。
 
 选择使用生成式分析时，设置 `OPS_AGENT_MODEL=openai/gpt-5-mini` 和 `OPENAI_API_KEY`，或配置 Mastra 支持的其他模型。模型不可用时报告保留观测与排障手册。Jev 置信度默认门槛为 `0.72`，按中英文值班样本校准 `OPS_MIN_CONFIDENCE`。会话记录留在当前浏览器页面，本轮输入单独分流。
+
+## 接入 GitSpace 网站
+
+GitSpace API 通过 `POST /api/internal/chat` 调用本服务。双方需要配置相同的 `OPS_AGENT_TOKEN`，至少 32 字符。令牌由两个服务保存。浏览器继续使用 GitSpace 登录会话，网站 API 在转发前检查运维权限。本机聊天台沿用 `/api/chat`。演示环境的自由输入使用 `{ mode: "ask", message, simulate: true }`，固定演示使用 `{ mode: "demo", route }`。
 
 ## 业务流程
 
