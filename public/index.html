@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>GitSpace 运维台</title>
+	<link rel="stylesheet" href="/app.css">
+	<script src="/chat.js" defer></script>
+</head>
+<body>
+	<div class="shell">
+		<aside class="sidebar">
+			<div class="brand"><span class="mark" aria-hidden="true">G</span><div><strong>GitSpace</strong><span>运维工作台</span></div></div>
+			<button id="new-chat" class="new-chat" type="button"><span aria-hidden="true">＋</span> 新建会话</button>
+			<nav aria-label="常用检查">
+				<h2>常用检查</h2>
+				<button type="button" data-route="health" data-query="检查 Web 和 API 健康状态">服务健康</button>
+				<button type="button" data-route="alarms" data-query="查看当前 CloudWatch 告警">CloudWatch 告警</button>
+				<button type="button" data-route="logs" data-query="查询 API 错误日志">错误日志</button>
+				<button type="button" data-route="resources" data-query="查看 RDS 和 S3 状态">RDS / S3</button>
+				<button type="button" data-route="github" data-query="查看 GitHub Actions 失败运行">GitHub Actions</button>
+				<button type="button" data-route="runbook" data-query="打开 GitSpace 排障手册">排障手册</button>
+			</nav>
+			<div class="sidebar-footer"><span></span> 本机服务 · 只读</div>
+		</aside>
+		<main>
+			<header class="topbar">
+				<div><span class="breadcrumb">GitSpace / 运维</span><h1>运维助手</h1></div>
+				<label class="environment">环境
+					<select id="environment">
+						<option value="demo">演示</option>
+						<option value="local">本地</option>
+						<option value="production">生产</option>
+					</select>
+				</label>
+			</header>
+			<div class="conversation">
+				<div id="welcome">
+					<header class="welcome">
+						<span class="hero-mark" aria-hidden="true">∿</span>
+						<h2>今天要排查什么？</h2>
+						<p>查询 GitSpace 的健康状态、同步故障和告警，或用观测结果生成工单草稿。</p>
+					</header>
+					<div class="quick-grid">
+						<button type="button" data-route="incident" data-query="API 返回 503，帮我排查"><strong>诊断 API 异常</strong><span>对照健康探测、日志与告警</span></button>
+						<button type="button" data-route="sync" data-query="查一下 GitHub 同步卡在哪里"><strong>排查资料同步</strong><span>查看同步 Worker 的错误信号</span></button>
+						<button type="button" data-route="record" data-fill="查记录 #"><strong>查询网关记录</strong><span>按 ID 核对存在状态和创建时间</span></button>
+						<button type="button" data-route="ticket" data-query="根据当前故障生成工单草稿"><strong>生成工单草稿</strong><span>汇总观测和待核查事项</span></button>
+					</div>
+				</div>
+				<div id="messages" role="log" aria-live="polite" aria-label="会话"></div>
+			</div>
+			<div class="composer">
+				<form id="chat">
+					<label for="prompt" class="visually-hidden">运维问题</label>
+					<textarea id="prompt" maxlength="1200" rows="2" placeholder="输入运维问题，例如「API 返回 503，帮我排查」" required></textarea>
+					<div class="composer-actions">
+						<select id="method" aria-label="检查类型">
+							<option value="auto">Jev 自动分流</option>
+							<option value="incident">故障分诊</option>
+							<option value="health">健康探测</option>
+							<option value="alarms">CloudWatch 告警</option>
+							<option value="logs">错误日志</option>
+							<option value="sync">资料同步</option>
+							<option value="record">网关记录</option>
+							<option value="resources">RDS / S3</option>
+							<option value="github">GitHub Actions</option>
+							<option value="ticket">工单草稿</option>
+							<option value="runbook">排障手册</option>
+						</select>
+						<button id="send" type="submit">发送 <span aria-hidden="true">↑</span></button>
+					</div>
+				</form>
+				<p id="hint">演示环境使用模拟数据。</p>
+			</div>
+		</main>
+		<aside class="details" aria-label="项目与检查状态">
+			<h2>当前项目</h2>
+			<strong class="project-name">zyk-aws-admin</strong>
+			<p>GitHub 用户管理后台</p>
+			<dl id="last-run">
+				<div><dt>意图</dt><dd>等待检查</dd></div>
+				<div><dt>证据</dt><dd>—</dd></div>
+				<div><dt>运行状态</dt><dd>就绪</dd></div>
+			</dl>
+			<h2>查询范围</h2>
+			<ul>
+				<li>Web、Hono API 和 Go 网关</li>
+				<li>GitHub Actions 与同步 Worker</li>
+				<li>CloudWatch、Sentry、PostHog</li>
+				<li>RDS 状态和 S3 对象元数据</li>
+			</ul>
+		</aside>
+	</div>
+</body>
+</html>
