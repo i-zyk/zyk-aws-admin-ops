@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { createOpsApp } from "../src/app.ts";
 import { loadConfig } from "../src/config.ts";
 import { observeAwsLogs, observeGitHub, observeRecord } from "../src/connectors.ts";
+import { routeSchema } from "../src/contracts.ts";
 import { runOps } from "../src/runtime.ts";
 
 const host = "http://127.0.0.1:4317";
@@ -22,6 +23,7 @@ test("the same-origin chat creates a simulated ticket with no provider credentia
 	const report = await response.json();
 	assert.equal(report.simulated, true);
 	assert.match(report.ticket.body, /模拟工单草稿/u);
+	assert.deepEqual(report.decision, { source: "fixture", route: "ticket" });
 	assert.match(report.ticket.body, /api-readiness/u);
 	assert.match(report.ticket.body, /待确认/u);
 });
@@ -149,4 +151,95 @@ test("the AWS resources MCP advertises only metadata operations", async () => {
 	} finally {
 		await client.close();
 	}
+});
+
+test("the GitSpace service endpoint only accepts its configured bearer token", async () => {
+	const secret = "fixture-service-token-with-at-least-32-characters";
+	const app = createOpsApp({ OPS_AGENT_TOKEN: secret });
+	const trustedHost = "https://ops.internal.example";
+	const makeRequest = (authorization?: string, origin?: string) =>
+		new Request(`${trustedHost}/api/internal/chat`, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				...(authorization ? { Authorization: authorization } : {}),
+				...(origin ? { Origin: origin } : {}),
+			},
+			body: JSON.stringify({ target: "local", request: { mode: "demo", route: "ticket" } }),
+		});
+	assert.equal((await app.request(makeRequest())).status, 401);
+	assert.equal((await app.request(makeRequest("Bearer wrong"))).status, 401);
+	assert.equal(
+		(await app.request(makeRequest(`Bearer ${secret}`, "https://frontend.example"))).status,
+		403,
+	);
+	const response = await app.request(makeRequest(`Bearer ${secret}`));
+	assert.equal(response.status, 200);
+	const report = await response.json();
+	assert.equal(report.simulated, true);
+	assert.match(report.ticket.body, /模拟工单草稿/u);
+});
+
+test("demo free text goes through Jev before running a simulated route", async (t) => {
+	const choices = [
+		{
+			message: "生产环境目前有告警吗？",
+			route: "alarms",
+			observationId: "zyk-aws-admin-monitoring-site-canary-failing",
+		},
+		{
+			message: "帮我查下 API 最近的错误日志。",
+			route: "logs",
+			observationId: "cloudwatch-logs-api",
+		},
+	] as const;
+	const defaults = Object.fromEntries(routeSchema.options.map((route) => [route, 0]));
+	let next = 0;
+	const transport = t.mock.method(
+		globalThis,
+		"fetch",
+		async (input: RequestInfo | URL, init?: RequestInit) => {
+			assert.match(String(input), /\/systemone$/u);
+			const expected = choices[next++];
+			assert.ok(expected);
+			const payload = JSON.parse(String(init?.body));
+			assert.equal(payload.state.message, expected.message);
+			return Response.json({
+				answers: {
+					intent: {
+						type: "choice",
+						choice: expected.route,
+						probabilities: { ...defaults, [expected.route]: 0.94, other: 0.06 },
+					},
+				},
+			});
+		},
+	);
+	const app = createOpsApp({ TYPESAFE_AI_API_KEY: "fixture-key" });
+	for (const expected of choices) {
+		const response = await app.request(
+			post({ mode: "ask", simulate: true, message: expected.message }),
+		);
+		assert.equal(response.status, 200);
+		const report = await response.json();
+		assert.equal(report.simulated, true);
+		assert.deepEqual(report.decision, {
+			source: "jev",
+			route: expected.route,
+			candidate: expected.route,
+			confidence: 0.94,
+		});
+		assert.equal(report.observations[0]?.id, expected.observationId);
+	}
+	assert.equal(transport.mock.callCount(), choices.length);
+});
+
+test("a demo question without Jev configuration does not run the fixed demo", async () => {
+	const response = await createOpsApp({}).request(
+		post({ mode: "ask", simulate: true, message: "我想查看错误日志" }),
+	);
+	assert.equal(response.status, 503);
+	const result = await response.json();
+	assert.equal(result.code, "JEV_NOT_CONFIGURED");
+	assert.equal(result.observations, undefined);
 });

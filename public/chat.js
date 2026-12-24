@@ -1,5 +1,5 @@
 const environment = document.querySelector("#environment");
-const method = document.querySelector("#method");
+const classificationLabel = document.querySelector("#classification-label");
 const prompt = document.querySelector("#prompt");
 const messages = document.querySelector("#messages");
 const welcome = document.querySelector("#welcome");
@@ -19,9 +19,19 @@ const statusText = {
 	clarify: "需要补充",
 };
 const observationText = { ok: "正常", problem: "异常", unknown: "未知" };
-const routeText = Object.fromEntries(
-	[...method.options].map((option) => [option.value, option.textContent]),
-);
+const routeText = {
+	incident: "故障分诊",
+	health: "健康探测",
+	alarms: "CloudWatch 告警",
+	logs: "错误日志",
+	sync: "资料同步",
+	record: "网关记录",
+	resources: "RDS / S3",
+	github: "GitHub Actions",
+	ticket: "工单草稿",
+	runbook: "排障手册",
+};
+const decisionSource = { jev: "Jev 意图识别", manual: "快捷检查", fixture: "固定演示" };
 
 function element(tag, text, className) {
 	const item = document.createElement(tag);
@@ -40,24 +50,31 @@ function addMessage(role, text) {
 }
 
 function updateHint() {
-	hint.textContent =
-		environment.value === "demo"
-			? "演示环境使用模拟数据。"
-			: jevConfigured
-				? "请勿输入密钥、连接串或含个人信息的日志。"
-				: "Jev 尚未配置。可以选择固定检查类型。";
+	const simulated = environment.value === "demo";
+	classificationLabel.textContent = jevConfigured ? "发送时由 Jev 识别意图" : "Jev 尚未配置";
+	if (!jevConfigured) {
+		hint.textContent = simulated
+			? "快捷检查可体验模拟观测。自由输入需要 Jev 密钥。"
+			: "自由输入需要 Jev 密钥。快捷检查可直接运行。";
+		return;
+	}
+	hint.textContent = simulated
+		? "演示模式保留真实意图识别，查询结果使用模拟观测。"
+		: "请勿输入密钥、连接串或含个人信息的日志。";
 }
 
 function renderReport(article, report) {
 	article.replaceChildren(element("h3", statusText[report.status]));
 	const { decision } = report;
 	const probability =
-		decision.confidence === undefined ? "" : ` · ${Math.round(decision.confidence * 100)}%`;
+		decision.source !== "jev" || decision.confidence === undefined
+			? ""
+			: ` · ${Math.round(decision.confidence * 100)}%`;
 	const target = report.simulated ? "模拟数据" : report.target === "production" ? "生产" : "本地";
 	article.append(
 		element(
 			"p",
-			`${target} · ${routeText[decision.route] ?? "待确认"} · ${decision.source}${probability}`,
+			`${target} · ${routeText[decision.route] ?? "待确认"} · ${decisionSource[decision.source]}${probability}`,
 			"report-meta",
 		),
 	);
@@ -118,18 +135,13 @@ function renderReport(article, report) {
 	status.textContent = statusText[report.status];
 }
 
-async function submit(text, route = method.value) {
+async function submit(text, shortcut) {
 	if (working || !text.trim()) return;
-	const selected = environment.value;
-	const target = selected === "production" ? "production" : "local";
-	const match = text.match(/(?:#|记录\s*(?:id)?\s*|record\s*)\s*(\d{1,16})(?!\d)/iu);
-	const id = match ? Number(match[1]) : undefined;
-	const recordId = Number.isSafeInteger(id) && id > 0 ? id : undefined;
-	let request;
-	if (selected === "demo")
-		request = { mode: "demo", route: route === "auto" ? "incident" : route, recordId };
-	else if (route === "auto") request = { mode: "ask", message: text };
-	else request = { mode: "collect", route, recordId };
+	const simulated = environment.value === "demo";
+	const target = environment.value === "local" ? "local" : "production";
+	const request = shortcut
+		? { mode: simulated ? "demo" : "collect", route: shortcut }
+		: { mode: "ask", message: text, ...(simulated ? { simulate: true } : {}) };
 
 	working = true;
 	send.disabled = true;
@@ -163,7 +175,6 @@ form.addEventListener("submit", (event) => {
 for (const button of buttons) {
 	button.addEventListener("click", () => {
 		if (button.dataset.fill) {
-			method.value = button.dataset.route;
 			prompt.value = button.dataset.fill;
 			prompt.focus();
 			return;

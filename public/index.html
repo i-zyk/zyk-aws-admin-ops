@@ -55,23 +55,11 @@
 					<label for="prompt" class="visually-hidden">运维问题</label>
 					<textarea id="prompt" maxlength="1200" rows="2" placeholder="输入运维问题，例如「API 返回 503，帮我排查」" required></textarea>
 					<div class="composer-actions">
-						<select id="method" aria-label="检查类型">
-							<option value="auto">Jev 自动分流</option>
-							<option value="incident">故障分诊</option>
-							<option value="health">健康探测</option>
-							<option value="alarms">CloudWatch 告警</option>
-							<option value="logs">错误日志</option>
-							<option value="sync">资料同步</option>
-							<option value="record">网关记录</option>
-							<option value="resources">RDS / S3</option>
-							<option value="github">GitHub Actions</option>
-							<option value="ticket">工单草稿</option>
-							<option value="runbook">排障手册</option>
-						</select>
+						<span id="classification-label">发送时由 Jev 识别意图</span>
 						<button id="send" type="submit">发送 <span aria-hidden="true">↑</span></button>
 					</div>
 				</form>
-				<p id="hint">演示环境使用模拟数据。</p>
+				<p id="hint">演示模式使用模拟观测。</p>
 			</div>
 		</main>
 		<aside class="details" aria-label="项目与检查状态">

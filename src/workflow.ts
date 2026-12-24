@@ -10,6 +10,7 @@ import {
 	observationSchema,
 	reportSchema,
 	requestSchema,
+	usesSimulatedObservations,
 	recordIdSchema,
 	type Decision,
 	type Observation,
@@ -124,7 +125,7 @@ export function createOpsRuntime(
 					decision = { source: "manual", route: request.route };
 					break;
 				case "demo":
-					decision = { source: "fixture", route: request.route ?? "incident", confidence: 0.97 };
+					decision = { source: "fixture", route: request.route ?? "incident" };
 					break;
 			}
 			return { request, decision };
@@ -139,7 +140,7 @@ export function createOpsRuntime(
 			const report: Report = {
 				project: "zyk-aws-admin",
 				target,
-				simulated: request.mode === "demo",
+				simulated: usesSimulatedObservations(request),
 				decision,
 				status: "clarify",
 				observations: [],

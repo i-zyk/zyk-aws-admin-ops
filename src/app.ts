@@ -1,5 +1,6 @@
+import { timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
 import { z } from "zod";
@@ -8,6 +9,13 @@ import { runOps } from "./runtime.ts";
 
 const chatInput = z.object({ target: targetSchema, request: requestSchema });
 const defaultPort = 4317;
+const internalPath = "/api/internal/chat";
+
+function matchesServiceToken(header: string | undefined, token: string) {
+	const expected = Buffer.from(`Bearer ${token}`);
+	const supplied = Buffer.from(header ?? "");
+	return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+}
 
 export function createOpsApp(env = process.env, port = defaultPort) {
 	const app = new Hono();
@@ -35,7 +43,8 @@ export function createOpsApp(env = process.env, port = defaultPort) {
 		}),
 	);
 	app.use("*", async (c, next) => {
-		if (!hosts.has(c.req.header("Host") ?? new URL(c.req.url).host))
+		const internal = c.req.method === "POST" && c.req.path === internalPath;
+		if (!internal && !hosts.has(c.req.header("Host") ?? new URL(c.req.url).host))
 			return c.json({ error: "此服务只接受本地连接。" }, 403);
 		c.header("Cache-Control", "no-store");
 		await next();
@@ -52,21 +61,16 @@ export function createOpsApp(env = process.env, port = defaultPort) {
 		c.json({ jevConfigured: Boolean(env.TYPESAFE_AI_API_KEY?.trim()) }),
 	);
 	let activeRequests = 0;
-	app.post("/api/chat", bodyLimit({ maxSize: 8192 }), async (c) => {
-		const origin = c.req.header("Origin");
-		const host = c.req.header("Host") ?? new URL(c.req.url).host;
-		if (
-			origin !== `http://${host}` ||
-			!c.req.header("Content-Type")?.includes("application/json")
-		) {
-			return c.json({ error: "请从本地聊天台发起 JSON 请求。" }, 403);
-		}
+	const handleChat = async (c: Context) => {
 		const parsed = chatInput.safeParse(await c.req.json().catch(() => null));
 		if (!parsed.success) return c.json({ error: "请检查环境、查询类型和输入长度。" }, 400);
 		const { target, request } = parsed.data;
 		if (request.mode === "ask" && !env.TYPESAFE_AI_API_KEY?.trim()) {
 			return c.json(
-				{ error: "请在 .env 中配置 TYPESAFE_AI_API_KEY 并重启，或选择固定检查。" },
+				{
+					code: "JEV_NOT_CONFIGURED",
+					error: "自由输入需要 Jev。请在 .env 中配置 TYPESAFE_AI_API_KEY 并重启，或点击快捷检查。",
+				},
 				503,
 			);
 		}
@@ -79,6 +83,28 @@ export function createOpsApp(env = process.env, port = defaultPort) {
 		} finally {
 			activeRequests -= 1;
 		}
+	};
+	const limit = bodyLimit({ maxSize: 8192 });
+	app.post("/api/chat", limit, async (c) => {
+		const origin = c.req.header("Origin");
+		const host = c.req.header("Host") ?? new URL(c.req.url).host;
+		if (
+			origin !== `http://${host}` ||
+			!c.req.header("Content-Type")?.includes("application/json")
+		) {
+			return c.json({ error: "请从本地聊天台发起 JSON 请求。" }, 403);
+		}
+		return await handleChat(c);
+	});
+	app.post(internalPath, limit, async (c) => {
+		const token = env.OPS_AGENT_TOKEN?.trim();
+		if (!token || token.length < 32 || !matchesServiceToken(c.req.header("Authorization"), token)) {
+			return c.json({ error: "运维服务鉴权失败。" }, 401);
+		}
+		if (c.req.header("Origin") || !c.req.header("Content-Type")?.includes("application/json")) {
+			return c.json({ error: "请通过 GitSpace 服务端发起 JSON 请求。" }, 403);
+		}
+		return await handleChat(c);
 	});
 	return app;
 }

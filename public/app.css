@@ -242,13 +242,16 @@ textarea::placeholder {
 	align-items: center;
 	gap: 9px;
 }
-.composer-actions select,
+#classification-label,
 .composer p {
 	font-size: 12px;
 }
 .composer p {
 	margin: 8px 0 0;
 	text-align: center;
+	color: #526964;
+}
+#classification-label {
 	color: #526964;
 }
 #send {
